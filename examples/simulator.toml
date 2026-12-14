@@ -1,0 +1,47 @@
+# Preferred configuration format. All relative fixture paths resolve here.
+mode = "hybrid"
+model = "progllm-sim"
+stream_chunk_size = 16
+stream_delay = 0.0
+fallback = "Please provide a configured prompt or an explicit read/list/search/run request."
+
+[[rules]]
+id = "greeting"
+priority = 100
+[rules.match]
+scope = "last_user"
+exact = "hello simulator"
+[rules.response]
+fixture = "fixtures/greeting.txt"
+
+[[rules]]
+id = "fuzzy-status"
+priority = 20
+[rules.match]
+scope = "last_user"
+fuzzy = "what is the project status"
+threshold = 0.65
+[rules.response]
+template = "Session ${session}, turn ${turn}: the simulated project is ready."
+
+[[rules]]
+id = "response-cycle"
+priority = 30
+responses = [{ content = "First response." }, { fixture = "fixtures/second.json" }]
+repeat = "cycle"
+[rules.match]
+exact = "next response"
+
+[[rules]]
+id = "configured-inspection"
+priority = 50
+sequence = "inspect"
+[rules.match]
+contains = "inspect with configured sequence"
+
+[sequences.inspect]
+steps = [
+  { tool = { intent = "list", arguments = { path = "." } }, on_error = 2 },
+  { tool = { intent = "read", arguments = { path = "README.md" } }, on_error = 2 },
+  { response = { content = "Inspection result. Agent returned: ${tool_result}" } },
+]
