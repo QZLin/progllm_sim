@@ -27,6 +27,26 @@ class ManagedServer(uvicorn.Server):
         yield
 
 
+@contextlib.contextmanager
+def shutdown_signals(loop, stop):
+    """Use Python handlers: Windows event loops do not support add_signal_handler."""
+    signals = [signal.SIGINT, signal.SIGTERM]
+    if hasattr(signal, "SIGBREAK"):
+        signals.append(signal.SIGBREAK)
+    previous = {}
+
+    def handle_signal(signum, frame):
+        loop.call_soon_threadsafe(stop)
+
+    try:
+        for sig in signals:
+            previous[sig] = signal.signal(sig, handle_signal)
+        yield
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+
+
 async def serve(runtime: Runtime, args: argparse.Namespace) -> None:
     servers = [
         ManagedServer(
@@ -58,25 +78,22 @@ async def serve(runtime: Runtime, args: argparse.Namespace) -> None:
         for server in servers:
             server.should_exit = True
 
-    for sig in (signal.SIGINT, signal.SIGTERM):
-        loop.add_signal_handler(sig, stop)
-    tasks = [asyncio.create_task(server.serve()) for server in servers]
-    try:
-        await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-        stop()
-        # Paused API requests should not prevent clean server shutdown.
-        async with runtime.control.condition:
-            runtime.control.paused = False
-            runtime.control.condition.notify_all()
-        await asyncio.gather(*tasks)
-    finally:
-        stop()
-        for task in tasks:
-            if not task.done():
-                task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
-        for sig in (signal.SIGINT, signal.SIGTERM):
-            loop.remove_signal_handler(sig)
+    with shutdown_signals(loop, stop):
+        tasks = [asyncio.create_task(server.serve()) for server in servers]
+        try:
+            await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            stop()
+            # Paused API requests should not prevent clean server shutdown.
+            async with runtime.control.condition:
+                runtime.control.paused = False
+                runtime.control.condition.notify_all()
+            await asyncio.gather(*tasks)
+        finally:
+            stop()
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
 
 
 def main(argv: list[str] | None = None) -> int:

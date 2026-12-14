@@ -12,7 +12,15 @@ from typing import Any
 import yaml
 
 MODES = {"hybrid", "smart", "fixture", "echo"}
-SCOPES = {"last_user", "last_message", "users", "conversation", "tool_results", "raw"}
+SCOPES = {
+    "last_prompt",
+    "last_user",
+    "last_message",
+    "users",
+    "conversation",
+    "tool_results",
+    "raw",
+}
 INTENTS = {"explore", "list", "read", "search", "run", "write"}
 
 
@@ -81,6 +89,7 @@ def response_spec(value: Any, root: Path, fixture_stack: tuple[Path, ...] = ()) 
 class Config:
     mode: str = "hybrid"
     model: str = "progllm-sim"
+    tool_shell: str = "posix"
     rules: list[dict] = field(default_factory=list)
     sequences: dict[str, dict] = field(default_factory=dict)
     stream_chunk_size: int = 32
@@ -111,6 +120,8 @@ class Config:
         cfg = cls(**data)
         if not isinstance(cfg.mode, str) or cfg.mode not in MODES:
             raise ValueError(f"mode must be one of {sorted(MODES)}")
+        if not isinstance(cfg.tool_shell, str) or cfg.tool_shell not in {"posix", "powershell"}:
+            raise ValueError("tool_shell must be posix or powershell")
         for key in ("stream_chunk_size", "max_body_bytes"):
             if type(getattr(cfg, key)) is not int or getattr(cfg, key) < 1:
                 raise ValueError(f"{key} must be a positive integer")
@@ -161,8 +172,8 @@ class Config:
                 "match",
             )
             if (
-                not isinstance(match.get("scope", "last_user"), str)
-                or match.get("scope", "last_user") not in SCOPES
+                not isinstance(match.get("scope", "last_prompt"), str)
+                or match.get("scope", "last_prompt") not in SCOPES
             ):
                 raise ValueError("Unknown matching scope")
             for key in ("exact", "regex", "fuzzy", "intent"):

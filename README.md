@@ -33,6 +33,19 @@ uv run python examples/explore_client.py
 
 Add `"stream": true` to request SSE. Streaming includes role/content deltas, indexed tool calls with argument deltas, finish reasons, optional `stream_options.include_usage`, and `[DONE]`. HTTP errors are returned as JSON with an `error` object. `tool_choice` (`auto`, `none`, `required`, named function) and `parallel_tool_calls=false` are respected. Only `n=1` is supported. Sampling/token-limit fields are accepted but do not invoke sampling or truncate configured replies. Usage counts are deterministic character-based approximations.
 
+## Windows
+
+The CLI uses portable signal handlers and supports Ctrl+C on Windows. Python 3.11+ and `uv` are required; the same install, serve, and REPL commands work in PowerShell:
+
+```powershell
+uv sync --locked
+uv run progllm-sim serve --config examples/windows.toml
+# In a separate terminal:
+uv run progllm-sim repl
+```
+
+[examples/windows.toml](examples/windows.toml) sets `tool_shell = "powershell"` so exploration's shell fallback generates `Get-ChildItem`, `Get-Content`, and `Select-String` calls. The setting describes the **agent's shell**, independently of the simulator's host OS; keep `posix` when the agent uses Bash. Dedicated file tools work in either case. Windows drive/UNC paths and quoted paths with spaces are retained. Optional control authentication uses `$env:PROGLLM_CONTROL_TOKEN = "local-token"` in both terminals. CI covers Windows and Linux on Python 3.11 and 3.14.
+
 ## Program responses with TOML
 
 [examples/simulator.toml](examples/simulator.toml) is a working configuration with text/JSON fixtures, a fuzzy rule, a cycling response list, and a branched action sequence. TOML is preferred; JSON and YAML are also supported. Fixtures resolve relative to the configuration file and are loaded during validation/startup.
@@ -45,7 +58,7 @@ stream_chunk_size = 16
 id = "project-status"
 priority = 100
 [rules.match]
-scope = "last_user"
+scope = "last_prompt"
 contains = ["project", "status"]
 [rules.response]
 template = "Session ${session}, turn ${turn}: ready."
@@ -67,7 +80,7 @@ arguments = { path = "README.md" }
 | `fixture` | Configured rules and their sequences only; unmatched requests return HTTP 422. |
 | `echo` | Echo the extracted last user message. |
 
-All rule match fields and conditions are combined with AND. Higher priority wins; ties follow configuration order. Matching scopes include last user/message, all users, full conversation, tool results, and raw request body. Rules support exact text, substrings, regex, token inclusion, intent, and fuzzy similarity. Every rule's checks and component scores are recorded, including losing rules.
+All rule match fields and conditions are combined with AND. Higher priority wins; ties follow configuration order. The default `last_prompt` scope ignores separate user messages fully wrapped in `<system-reminder>` or `<environment_context>` tags, such as Harness runtime reminders. Literal last user/message, all users, full conversation, tool results, and raw body scopes remain selectable. Rules support exact text, substrings, regex, token inclusion, intent, and fuzzy similarity. Every rule's checks and component scores are recorded, including losing rules.
 
 Smart mode recognizes a small explicit vocabulary for exploration, listing, reading, searching, running commands, and writing. It ranks the tools supplied in the request, resolves parameter aliases, extracts explicit JSON/key=value arguments and simple paths, converts values according to JSON Schema, and validates the result. Equal top-ranked tools and invalid/missing arguments produce diagnostic assistant text; unsatisfiable required tool choices produce HTTP 400. It never invents required values. External schema references are disabled.
 
@@ -145,7 +158,18 @@ SQLite stores interaction bodies as BLOBs, ordered request/response header pairs
 
 Set `X-Simulator-Session` for independent test conversations. Without it, the simulator hashes the model and first user message; repeated conversations with the same root share state. Sessions and sequence progress survive restart. Pauses and pending controls expire on restart and remain in the audit history. Run one service process per database; multi-worker coordination is outside this implementation.
 
-The protocol currently covers OpenAI Chat Completions, not Responses or native Messages endpoints. During implementation, the current `deepseek-harness` source was inspected: its built-in DeepSeek adapter uses native Messages. That adapter needs an OpenAI-compatible transport/plugin to target this simulator. The included demo and tests use Chat Completions directly.
+The protocol currently covers OpenAI Chat Completions. DeepSeek Harness connects through its bundled `llm-pi-ai` plugin using `api: openai-completions`; its native DeepSeek adapter uses a different Messages protocol. See the [real Harness smoke](docs/deepseek-harness.md) for the tested configuration and request traces.
+
+## Real DeepSeek Harness smoke
+
+Install a supported Node version (tested with 24.22.3), then run this optional integration check:
+
+```bash
+npm install --prefix .harness-deps --no-audit --no-fund @deepseek-ai/dsh@0.3.0-rc.2
+uv run python examples/deepseek_harness_smoke.py --dsh .harness-deps/node_modules/@deepseek-ai/dsh/lib/bin.js --output .harness-evidence
+```
+
+It launches real `dsh headless` processes and a local simulator, creates an isolated project, and verifies actual `glob`/`read` tool execution, fixture matching, pause/step/targeted override, and an injected HTTP 503. Only Harness executes its filesystem tools. The simulator remains an upstream response generator. JSONL Agent events, raw SQLite captures, overlays, and a report are retained under the fresh output directory. CI runs this smoke on Linux and Windows; Node/dsh are not simulator runtime dependencies.
 
 ## Verify and package
 

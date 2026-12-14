@@ -6,3 +6,5 @@ __pycache__/
 *.sqlite3*
 dist/
 .coverage
+.harness-deps/
+.harness-evidence/

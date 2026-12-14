@@ -3,6 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
+
+
+def is_reminder(message: dict) -> bool:
+    text = content_text(message.get("content")).strip()
+    return re.fullmatch(r"<(system-reminder|environment_context)>[\s\S]*</\1>", text) is not None
 
 
 def content_text(content: object) -> str:
@@ -31,15 +37,17 @@ class Context:
     def messages(self) -> list[dict]:
         return self.payload.get("messages", [])
 
-    def text(self, scope: str = "last_user") -> str:
+    def text(self, scope: str = "last_prompt") -> str:
         if scope == "raw":
             return self.raw.decode("utf-8", errors="replace")
         messages = self.messages
-        if scope in {"last_user", "users"}:
+        if scope in {"last_prompt", "last_user", "users"}:
             messages = [m for m in messages if m["role"] == "user"]
+            if scope == "last_prompt":
+                messages = [m for m in messages if not is_reminder(m)]
         elif scope == "tool_results":
             messages = [m for m in messages if m["role"] in {"tool", "function"}]
-        if scope in {"last_user", "last_message"}:
+        if scope in {"last_prompt", "last_user", "last_message"}:
             messages = messages[-1:]
         return "\n".join(content_text(m.get("content")) for m in messages)
 

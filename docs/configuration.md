@@ -8,6 +8,7 @@ Use `progllm-sim validate CONFIG` before serving. TOML is preferred; `.json`, `.
 | --- | --- | --- |
 | `mode` | `hybrid` | `hybrid`, `smart`, `fixture`, or `echo`. |
 | `model` | `progllm-sim` | Model advertised by `/v1/models`. Requests may use any model. |
+| `tool_shell` | `posix` | Agent shell for generated fallback calls: `posix` or `powershell`. Independent of the simulator host OS. |
 | `rules` | `[]` | Rules in declaration order. |
 | `sequences` | `{}` | Named action sequences. |
 | `stream_chunk_size` | `32` | Positive number of characters per text/argument delta. |
@@ -24,7 +25,7 @@ Each rule requires a unique nonempty `id` and exactly one of `response`, `respon
 id = "first-turn-search"
 priority = 20
 [rules.match]
-scope = "last_user"
+scope = "last_prompt"
 tokens = ["search"]
 [rules.conditions]
 turn = 1
@@ -40,7 +41,7 @@ arguments = { pattern = "TODO", path = "." }
 
 | Field | Meaning |
 | --- | --- |
-| `scope` | `last_user` (default), `last_message`, `users`, `conversation`, `tool_results`, `raw`. |
+| `scope` | `last_prompt` (default), `last_user`, `last_message`, `users`, `conversation`, `tool_results`, `raw`. |
 | `exact` | Whole extracted text equality. Whitespace is significant. |
 | `contains` | String or list of required substrings. |
 | `regex` | Python regular expression. Compiled at config validation. |
@@ -51,6 +52,8 @@ arguments = { pattern = "TODO", path = "." }
 | `case_sensitive` | Default false; applies to exact, contains, and regex. Token and fuzzy metrics use case folding. |
 
 All supplied fields are ANDed. Text parts in multimodal messages contribute their text; image/audio URLs do not. Multi-message scopes join text with `\n`. `raw` decodes the unchanged request body as UTF-8 for matching; the underlying journal retains bytes even for invalid UTF-8.
+
+`last_prompt` selects the last user message that is not fully wrapped in `<system-reminder>...</system-reminder>` or `<environment_context>...</environment_context>`. This separates an actual agent task from appended runtime metadata. `last_user` remains the literal last user message, and full-history/raw scopes include those reminders. Smart mode uses `last_prompt`; Echo mode uses literal `last_user`. Recorded decisions identify ignored reminder message indexes. No message or original request byte is deleted from captures.
 
 `conditions` fields:
 

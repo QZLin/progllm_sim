@@ -9,7 +9,7 @@ import json
 import re
 
 from .config import Config
-from .extraction import Context, content_text
+from .extraction import Context, content_text, is_reminder
 from .journal import Journal
 from .responses import ResponseGenerator, error
 from .rules import RuleEngine
@@ -139,7 +139,15 @@ class Runtime:
             state["turn"] += 1
             ctx = Context(payload, raw, session, iid, state)
             decision = {"mode": self.config.mode, "controls": operation.get("ids", [])}
-            parser = ToolParser(payload)
+            decision["extraction"] = {
+                "prompt_scope": "last_prompt",
+                "ignored_reminder_indexes": [
+                    i
+                    for i, message in enumerate(ctx.messages)
+                    if message["role"] == "user" and is_reminder(message)
+                ],
+            }
+            parser = ToolParser(payload, shell=self.config.tool_shell)
             forced = operation.get("rule")
             rule, trace = self.rules.choose(ctx, forced)
             decision["rules"] = trace
@@ -156,7 +164,7 @@ class Runtime:
                         spec = self.rules.response(rule, ctx)
                     decision.update(source="rule", selected_rule=rule["id"], forced=True)
                 elif self.config.mode == "echo":
-                    spec = {"content": ctx.text()}
+                    spec = {"content": ctx.text("last_user")}
                     decision["source"] = "echo"
                 elif state.get("sequence"):
                     spec, detail = self.sequences.advance(ctx, parser)

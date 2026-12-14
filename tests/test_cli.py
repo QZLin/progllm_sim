@@ -45,6 +45,7 @@ def live_server(tmp_path):
             stdout=log,
             stderr=log,
             env=env,
+            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0,
         )
         try:
             api_url, control_url = [f"http://127.0.0.1:{p}" for p in ports]
@@ -64,7 +65,7 @@ def live_server(tmp_path):
                     time.sleep(0.02)
             yield api_url, control_url, env
         finally:
-            process.send_signal(signal.SIGTERM)
+            process.send_signal(signal.CTRL_BREAK_EVENT if os.name == "nt" else signal.SIGTERM)
             try:
                 process.wait(timeout=5)
             except subprocess.TimeoutExpired:

@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import shlex
 from dataclasses import dataclass
 from typing import Any
 
@@ -25,7 +26,7 @@ VOCABULARY = {
     "write": ("write", "create", "save", "写入"),
 }
 TOOL_WORDS = {
-    "list": ("list", "directory", "tree", "ls"),
+    "list": ("list", "directory", "tree", "ls", "glob"),
     "read": ("read", "cat", "open"),
     "search": ("search", "grep", "find"),
     "run": ("exec", "command", "shell", "terminal", "bash", "run"),
@@ -143,6 +144,38 @@ def convert(value: Any, schema: Any, root: dict | None = None, depth: int = 0) -
     return value
 
 
+def shell_command(intent: str, arguments: dict, shell: str) -> str | None:
+    """Generate commands for the agent's target shell; never execute them."""
+    path = arguments.get("path", ".")
+    pattern = arguments.get("pattern")
+    if not isinstance(path, str) or pattern is not None and not isinstance(pattern, str):
+        raise ValueError("Shell paths and patterns must be strings")
+    if shell == "powershell":
+        quoted_path = "'" + path.replace("'", "''") + "'"
+        if intent == "list":
+            return "Get-ChildItem -Force -LiteralPath " + quoted_path
+        if intent == "read" and arguments.get("path"):
+            return "Get-Content -Raw -LiteralPath " + quoted_path
+        if intent == "search" and pattern:
+            quoted_pattern = "'" + pattern.replace("'", "''") + "'"
+            return (
+                "Get-ChildItem -Recurse -File -LiteralPath "
+                + quoted_path
+                + " | Select-String -SimpleMatch -Pattern "
+                + quoted_pattern
+            )
+    elif shell == "posix":
+        if intent == "list":
+            return "ls -la -- " + shlex.quote(path)
+        if intent == "read" and arguments.get("path"):
+            return "cat -- " + shlex.quote(path)
+        if intent == "search" and pattern:
+            return "rg -- " + shlex.quote(pattern) + " " + shlex.quote(path)
+    else:
+        raise ValueError("Unknown target shell")
+    return None
+
+
 @dataclass
 class Tool:
     name: str
@@ -151,8 +184,9 @@ class Tool:
 
 
 class ToolParser:
-    def __init__(self, payload: dict):
+    def __init__(self, payload: dict, shell: str = "posix"):
         self.payload = payload
+        self.shell = shell
         self.tools: list[Tool] = []
         self.rejected: list[dict] = []
         seen = set()
@@ -212,6 +246,14 @@ class ToolParser:
                 score += 3 if any(x in props for x in ALIASES["pattern"]) else 0
             if intent == "run":
                 score += 3 if any(x in props for x in ALIASES["command"]) else 0
+            if (
+                intent == "list"
+                and not any(x in props for x in ALIASES["path"])
+                and not any(w in low for w in ("directory", "tree", "files", "glob"))
+            ):
+                score = 0
+            if intent == "read" and any(w in low for w in ("image", "audio", "video")):
+                score = 0
             if re.search(r"(?<!\w)" + re.escape(tool.name) + r"(?!\w)", text, re.I):
                 score += 20
             if name:
@@ -245,16 +287,24 @@ class ToolParser:
             r"\b([\w]+)\s*=\s*(\"[^\"]*\"|'[^']*'|\[[^\]]*\]|\{[^}]*\}|[^\s]+)", text
         ):
             values[match[1]] = match[2].strip("\"'")
-        quoted = re.findall(r"[`\"']([^`\"']+)[`\"']", text)
+        quoted = [
+            next(part for part in match if part)
+            for match in re.findall(r'`([^`]+)`|"([^"]+)"|\'([^\']+)\'', text)
+        ]
         path = re.search(
-            r"(?:[\w.-]+/)+[\w./-]+|\b[\w.-]+\.(?:md|txt|py|json|toml|yaml|yml|js|ts|rs|go|lock)\b",
+            r"(?:[A-Za-z]:[\\/]|\\\\)[^\s`\"']+|(?:[\w.-]+/)+[\w./-]+|\b[\w.-]+\.(?:md|txt|py|json|toml|yaml|yml|js|ts|rs|go|lock)\b",
             text,
         )
+        quoted_path = next(
+            (q for q in quoted if "/" in q or "\\" in q or re.search(r"\.[\w]+$", q)), None
+        )
         inferred: dict = {}
-        if path:
-            inferred["path"] = path[0]
+        if quoted_path or path:
+            inferred["path"] = quoted_path or path[0]
         if intent == "list":
             inferred.setdefault("path", quoted[0] if quoted else ".")
+            if "glob" in (tool.name + " " + tool.description).casefold():
+                inferred["pattern"] = "**/*"
         if intent == "search" and quoted:
             inferred["pattern"] = quoted[0]
             inferred.setdefault("path", ".")
@@ -308,9 +358,6 @@ class ToolParser:
                     confidence=shell_decision["confidence"],
                     reason="shell_fallback",
                 )
-                # Only commands with safely quoted, explicit arguments are generated.
-                import shlex
-
                 supplied = dict(arguments or {})
                 provisional = self.arguments(
                     Tool("", "", {"type": "object", "properties": {"path": {}, "pattern": {}}}),
@@ -318,17 +365,9 @@ class ToolParser:
                     ctx.text(),
                     supplied,
                 )
-                if intent == "list":
-                    supplied["command"] = "ls -la -- " + shlex.quote(provisional.get("path", "."))
-                elif intent == "read" and provisional.get("path"):
-                    supplied["command"] = "cat -- " + shlex.quote(provisional["path"])
-                elif intent == "search" and provisional.get("pattern"):
-                    supplied["command"] = (
-                        "rg -- "
-                        + shlex.quote(provisional["pattern"])
-                        + " "
-                        + shlex.quote(provisional.get("path", "."))
-                    )
+                command = shell_command(intent, provisional, self.shell)
+                if command is not None:
+                    supplied["command"] = command
                 arguments = supplied
             elif shell_decision.get("reason") == "ambiguous_tools":
                 decision["reason"] = "ambiguous_tools"

@@ -1,0 +1,11 @@
+# The agent's target shell is independent of the simulator host OS.
+mode = "hybrid"
+tool_shell = "powershell"
+
+[[rules]]
+id = "greeting"
+priority = 100
+[rules.match]
+exact = "hello simulator"
+[rules.response]
+fixture = "fixtures/greeting.txt"

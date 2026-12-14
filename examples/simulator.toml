@@ -9,7 +9,7 @@ fallback = "Please provide a configured prompt or an explicit read/list/search/r
 id = "greeting"
 priority = 100
 [rules.match]
-scope = "last_user"
+scope = "last_prompt"
 exact = "hello simulator"
 [rules.response]
 fixture = "fixtures/greeting.txt"
@@ -18,7 +18,7 @@ fixture = "fixtures/greeting.txt"
 id = "fuzzy-status"
 priority = 20
 [rules.match]
-scope = "last_user"
+scope = "last_prompt"
 fuzzy = "what is the project status"
 threshold = 0.65
 [rules.response]

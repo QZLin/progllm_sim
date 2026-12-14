@@ -21,7 +21,7 @@ class RuleEngine:
         decisions = []
         for rule in self.rules:
             match = rule["match"]
-            text = ctx.text(match.get("scope", "last_user"))
+            text = ctx.text(match.get("scope", "last_prompt"))
             sensitive = match.get("case_sensitive", False)
             normalized = text if sensitive else text.casefold()
 
@@ -82,7 +82,7 @@ class RuleEngine:
                 {
                     "rule": rule["id"],
                     "priority": rule.get("priority", 0),
-                    "scope": match.get("scope", "last_user"),
+                    "scope": match.get("scope", "last_prompt"),
                     "matched": all(checks.values()),
                     "checks": checks,
                     "scores": scores,

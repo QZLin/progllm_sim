@@ -1,0 +1,80 @@
+{
+  "dsh_version": "0.3.0-rc.2",
+  "node_version": "v24.22.3",
+  "platform": "linux",
+  "cases": [
+    {
+      "case": "explore",
+      "exit_code": 0,
+      "interaction_ids": [
+        2,
+        3,
+        4
+      ],
+      "statuses": [
+        200,
+        200,
+        200
+      ],
+      "tools": [
+        "glob",
+        "read"
+      ],
+      "sources": [
+        "smart",
+        "sequence",
+        "sequence"
+      ],
+      "completed": true,
+      "marker_present": true
+    },
+    {
+      "case": "fixture",
+      "exit_code": 0,
+      "interaction_ids": [
+        5
+      ],
+      "statuses": [
+        200
+      ],
+      "tools": [],
+      "sources": [
+        "rule"
+      ],
+      "completed": true,
+      "marker_present": false
+    },
+    {
+      "case": "override",
+      "exit_code": 0,
+      "interaction_ids": [
+        6
+      ],
+      "statuses": [
+        200
+      ],
+      "tools": [],
+      "sources": [
+        "override"
+      ],
+      "completed": true,
+      "marker_present": false
+    },
+    {
+      "case": "http-error",
+      "exit_code": 1,
+      "interaction_ids": [
+        7
+      ],
+      "statuses": [
+        503
+      ],
+      "tools": [],
+      "sources": [
+        "control"
+      ],
+      "completed": false,
+      "marker_present": false
+    }
+  ]
+}
