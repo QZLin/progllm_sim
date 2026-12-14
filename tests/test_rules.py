@@ -143,7 +143,7 @@ def test_similarity_deterministic():
 
 
 def test_fixture_loading_and_toml(tmp_path):
-    (tmp_path / "reply.txt").write_text("exact fixture\n", encoding="utf-8")
+    (tmp_path / "reply.txt").write_bytes(b"exact fixture\n")
     path = tmp_path / "sim.toml"
     path.write_text(
         'mode="fixture"\n[[rules]]\nid="fixture"\n[rules.match]\nexact="x"\n[rules.response]\nfixture="reply.txt"\n'
