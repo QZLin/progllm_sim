@@ -1,6 +1,6 @@
 # API reference
 
-The API defaults to `http://127.0.0.1:9902`, with the independent control interface on port 9903. Requests and responses on every route are captured, including multipart uploads and streamed frames. Credentials in headers are redacted. HTTP errors use a JSON `error` object on the implemented endpoint families.
+The API defaults to `http://127.0.0.1:9120`, with the independent control interface on port 9121. Requests and responses on every route are captured, including multipart uploads and streamed frames. Credentials in headers are redacted. HTTP errors use a JSON `error` object on the implemented endpoint families.
 
 ## Models
 
@@ -67,9 +67,9 @@ The simulator supports synchronous/streaming text and function tools. Unsupporte
 `POST /v1/files` requires multipart fields `file` and `purpose`. Supported purposes are `assistants`, `batch`, `fine-tune`, `vision`, `user_data`, and `evals`. Exactly one upload is accepted per request. The file object reports its ID, original filename, byte count, creation timestamp, purpose, simulated `processed` status, and optional expiration. No training or file-analysis engine runs.
 
 ```bash
-curl http://127.0.0.1:9902/v1/files -F purpose=user_data -F file=@README.md
-curl http://127.0.0.1:9902/v1/files/file-sim-1/content
-curl -X DELETE http://127.0.0.1:9902/v1/files/file-sim-1
+curl http://127.0.0.1:9120/v1/files -F purpose=user_data -F file=@README.md
+curl http://127.0.0.1:9120/v1/files/file-sim-1/content
+curl -X DELETE http://127.0.0.1:9120/v1/files/file-sim-1
 ```
 
 `GET /v1/files` supports `limit` 1..10000 (default 10000), `order` asc/desc (default desc), `purpose`, and `after`. Pagination returns `data`, `has_more`, `first_id`, and `last_id`. `GET /v1/files/{id}` retrieves metadata; `/content` downloads exact bytes as `application/octet-stream`. Deleted/expired/unknown files return JSON 404.

@@ -9,7 +9,7 @@ import json
 from openai import OpenAI
 
 with OpenAI(
-    base_url="http://127.0.0.1:9902/v1", api_key="simulator-dummy", max_retries=0
+    base_url="http://127.0.0.1:9120/v1", api_key="simulator-dummy", max_retries=0
 ) as client:
     model = client.models.list().data[0]
     print("Model:", client.models.retrieve(model.id).id)

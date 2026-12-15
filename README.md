@@ -13,16 +13,16 @@ uv run progllm-sim validate examples/simulator.toml
 uv run progllm-sim serve --config examples/simulator.toml --db simulator.sqlite3
 ```
 
-The API listens on `http://127.0.0.1:9902`, the control interface on `http://127.0.0.1:9903`. Configure an OpenAI client with base URL `http://127.0.0.1:9902/v1` and any dummy API key. Any requested model name is accepted; `/v1/models` lists the configured model. Both Chat Completions and Responses are supported.
+The API listens on `http://127.0.0.1:9120`, the control interface on `http://127.0.0.1:9121`. Configure an OpenAI client with base URL `http://127.0.0.1:9120/v1` and any dummy API key. Any requested model name is accepted; `/v1/models` lists the configured model. Both Chat Completions and Responses are supported.
 
 ```bash
-curl http://127.0.0.1:9902/v1/chat/completions \
+curl http://127.0.0.1:9120/v1/chat/completions \
   -H 'Content-Type: application/json' \
   -H 'X-Simulator-Session: my-test' \
   -d '{"model":"progllm-sim","messages":[{"role":"user","content":"hello simulator"}]}'
 
 # An exploration request using schemas supplied by the agent:
-curl http://127.0.0.1:9902/v1/chat/completions \
+curl http://127.0.0.1:9120/v1/chat/completions \
   -H 'Content-Type: application/json' \
   -H 'X-Simulator-Session: exploration' \
   --data-binary @examples/explore_request.json
@@ -49,10 +49,10 @@ Add `"stream": true` to request SSE. Streaming includes role/content deltas, ind
 Responses accepts string input, message lists, function-call history/results, and `previous_response_id`. Uploaded UTF-8 text files can be attached as `input_file` parts. Responses streaming uses named events such as `response.output_text.delta`, `response.function_call_arguments.delta`, and terminal `response.completed`; it does not use the Chat Completions `[DONE]` marker. Response objects and uploaded bytes survive restart in SQLite.
 
 ```bash
-curl http://127.0.0.1:9902/v1/responses \
+curl http://127.0.0.1:9120/v1/responses \
   -H 'Content-Type: application/json' \
   -d '{"model":"progllm-sim","input":"hello simulator"}'
-curl http://127.0.0.1:9902/v1/files -F purpose=user_data -F file=@README.md
+curl http://127.0.0.1:9120/v1/files -F purpose=user_data -F file=@README.md
 
 # Optional official-SDK example; the server itself does not depend on this SDK:
 uv run --with openai python examples/openai_client.py
