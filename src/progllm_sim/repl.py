@@ -11,7 +11,7 @@ from .control import HELP, parse_line
 
 
 class ControlClient:
-    def __init__(self, url: str = "http://127.0.0.1:8001", token: str | None = None):
+    def __init__(self, url: str = "http://127.0.0.1:9903", token: str | None = None):
         self.url = url.rstrip("/") + "/commands"
         self.token = token
 

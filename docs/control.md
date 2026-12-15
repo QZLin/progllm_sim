@@ -76,7 +76,7 @@ SQLite persists captures, events, sessions, and the audit history. Gate state an
 Only the separate control listener exposes `POST /commands`:
 
 ```bash
-curl http://127.0.0.1:8001/commands \
+curl http://127.0.0.1:9903/commands \
   -H 'Content-Type: application/json' \
   -d '{"arguments":["requests","--limit","5"]}'
 ```

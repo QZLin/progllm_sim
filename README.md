@@ -13,16 +13,16 @@ uv run progllm-sim validate examples/simulator.toml
 uv run progllm-sim serve --config examples/simulator.toml --db simulator.sqlite3
 ```
 
-The API listens on `http://127.0.0.1:8000`, the control interface on `http://127.0.0.1:8001`. Configure an OpenAI Chat Completions client with base URL `http://127.0.0.1:8000/v1` and any dummy API key. Any requested model name is accepted; `/v1/models` lists the configured model.
+The API listens on `http://127.0.0.1:9902`, the control interface on `http://127.0.0.1:9903`. Configure an OpenAI Chat Completions client with base URL `http://127.0.0.1:9902/v1` and any dummy API key. Any requested model name is accepted; `/v1/models` lists the configured model.
 
 ```bash
-curl http://127.0.0.1:8000/v1/chat/completions \
+curl http://127.0.0.1:9902/v1/chat/completions \
   -H 'Content-Type: application/json' \
   -H 'X-Simulator-Session: my-test' \
   -d '{"model":"progllm-sim","messages":[{"role":"user","content":"hello simulator"}]}'
 
 # An exploration request using schemas supplied by the agent:
-curl http://127.0.0.1:8000/v1/chat/completions \
+curl http://127.0.0.1:9902/v1/chat/completions \
   -H 'Content-Type: application/json' \
   -H 'X-Simulator-Session: exploration' \
   --data-binary @examples/explore_request.json

@@ -26,7 +26,7 @@ The service is configured with TOML. Harness itself requires a YAML patch overla
     providers:
       simulator:
         api: openai-completions
-        baseURL: http://127.0.0.1:8000/v1
+        baseURL: http://127.0.0.1:9902/v1
         apiKeyEnv: PROGLLM_HARNESS_DUMMY_KEY
         headers:
           x-simulator-session: harness-demo

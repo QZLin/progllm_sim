@@ -2,7 +2,7 @@
 
 ```mermaid
 flowchart LR
-  Agent[Code Agent] --> API[API listener :8000]
+  Agent[Code Agent] --> API[API listener :9902]
   API --> Capture[ASGI raw capture]
   Capture --> Runtime[API orchestration]
   Runtime --> Extract[API text extraction]
@@ -12,7 +12,7 @@ flowchart LR
   Runtime --> Generate[Chat Completion and SSE generator]
   Generate --> Agent
   Developer[Developer] --> REPL[Separate strict command REPL]
-  REPL --> Control[Control listener :8001]
+  REPL --> Control[Control listener :9903]
   Control --> Operations[Auditable controller operations]
   Operations --> Runtime
   Capture --> Journal[(SQLite journal)]
