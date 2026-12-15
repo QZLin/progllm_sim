@@ -7,7 +7,7 @@ from urllib.request import Request, urlopen
 payload = json.loads(Path(__file__).with_name("explore_request.json").read_text())
 for _ in range(4):
     request = Request(
-        "http://127.0.0.1:9120/v1/chat/completions",
+        "http://127.0.0.1:9901/v1/chat/completions",
         json.dumps(payload).encode(),
         {"content-type": "application/json", "x-simulator-session": "exploration-demo"},
     )

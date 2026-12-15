@@ -13,16 +13,20 @@ uv run progllm-sim validate examples/simulator.toml
 uv run progllm-sim serve --config examples/simulator.toml --db simulator.sqlite3
 ```
 
-The API listens on `http://127.0.0.1:9120`, the control interface on `http://127.0.0.1:9121`. Configure an OpenAI client with base URL `http://127.0.0.1:9120/v1` and any dummy API key. Any requested model name is accepted; `/v1/models` lists the configured model. Both Chat Completions and Responses are supported.
+The API listens on `http://127.0.0.1:9901`, the control interface on `http://127.0.0.1:9902`. Configure an OpenAI client with base URL `http://127.0.0.1:9901/v1` and any dummy API key. Any requested model name is accepted; `/v1/models` lists the configured model. Both Chat Completions and Responses are supported.
+
+**VS Code / Codespaces port forwarding:** When local VS Code connects to a GitHub Codespace, automatic port forwarding can occupy local ports `9901` and `9902`, even when no simulator is running locally. If a local instance reports that a port is already in use, open VS Code's **Ports** view and select **Stop Forwarding Port** for the affected port, or stop the simulator instance running in the Codespace (Ctrl+C in its terminal). To prevent new automatic forwards, set `remote.autoForwardPorts` to `false`; existing forwards must still be stopped separately.
+
+本地 VS Code 连接 Codespace 时，自动端口转发可能占用本地端口。遇到端口被占用时，请在 **Ports（端口）** 面板关闭对应端口的转发，或停止 **Codespace 中正在运行的实例**，再启动本地实例。
 
 ```bash
-curl http://127.0.0.1:9120/v1/chat/completions \
+curl http://127.0.0.1:9901/v1/chat/completions \
   -H 'Content-Type: application/json' \
   -H 'X-Simulator-Session: my-test' \
   -d '{"model":"progllm-sim","messages":[{"role":"user","content":"hello simulator"}]}'
 
 # An exploration request using schemas supplied by the agent:
-curl http://127.0.0.1:9120/v1/chat/completions \
+curl http://127.0.0.1:9901/v1/chat/completions \
   -H 'Content-Type: application/json' \
   -H 'X-Simulator-Session: exploration' \
   --data-binary @examples/explore_request.json
@@ -49,10 +53,10 @@ Add `"stream": true` to request SSE. Streaming includes role/content deltas, ind
 Responses accepts string input, message lists, function-call history/results, and `previous_response_id`. Uploaded UTF-8 text files can be attached as `input_file` parts. Responses streaming uses named events such as `response.output_text.delta`, `response.function_call_arguments.delta`, and terminal `response.completed`; it does not use the Chat Completions `[DONE]` marker. Response objects and uploaded bytes survive restart in SQLite.
 
 ```bash
-curl http://127.0.0.1:9120/v1/responses \
+curl http://127.0.0.1:9901/v1/responses \
   -H 'Content-Type: application/json' \
   -d '{"model":"progllm-sim","input":"hello simulator"}'
-curl http://127.0.0.1:9120/v1/files -F purpose=user_data -F file=@README.md
+curl http://127.0.0.1:9901/v1/files -F purpose=user_data -F file=@README.md
 
 # Optional official-SDK example; the server itself does not depend on this SDK:
 uv run --with openai python examples/openai_client.py
