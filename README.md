@@ -75,6 +75,8 @@ uv run progllm-sim serve --config examples/windows.toml
 uv run progllm-sim repl
 ```
 
+The REPL uses `cmd2` for line editing, Tab completion of command names/flags, and Up/Down command history. `help COMMAND` shows exact argument syntax; `history` lists this REPL's accepted commands and `history --clear` clears its local history. History is kept in memory and does not replay API operations or share the agent's conversation state. The existing strict control parser still validates every command; shell/Python execution, aliases, macros, redirection, and script-loading commands are disabled.
+
 [examples/windows.toml](examples/windows.toml) sets `tool_shell = "powershell"` so exploration's shell fallback generates `Get-ChildItem`, `Get-Content`, and `Select-String` calls. The setting describes the **agent's shell**, independently of the simulator's host OS; keep `posix` when the agent uses Bash. Dedicated file tools work in either case. Windows drive/UNC paths and quoted paths with spaces are retained. Optional control authentication uses `$env:PROGLLM_CONTROL_TOKEN = "local-token"` in both terminals. Release and on-demand CI cover Windows and Linux on Python 3.11 and 3.14.
 
 ## Program responses with TOML
@@ -135,6 +137,8 @@ matches 1
 trace 1
 rules
 rule greeting
+help requests
+history
 sequences
 sequence inspect
 sessions
@@ -172,7 +176,7 @@ quit
 
 `next`, `request:ID`, and `session:ID` interventions are one-shot and audited. `step N` releases N requests through the processing gate in queue order; it requires paused processing. Replay defaults to a fresh session and records a new interaction with `replay_of`. Compare normalizes transport-generated IDs/timestamps unless `--exact` is used. Inspection commands read stored decisions and never rerun matching or advance sessions.
 
-The REPL can also run a single command or read commands from stdin:
+The REPL can also run a single control command with `--command`, or read commands from stdin through the cmd2 loop. Piped input produces plain JSON results without a prompt/banner:
 
 ```bash
 uv run progllm-sim repl --command 'stats'

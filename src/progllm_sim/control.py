@@ -35,7 +35,7 @@ def positive(text: str) -> int:
     return value
 
 
-def parser() -> CommandParser:
+def _parsers() -> tuple[CommandParser, dict[str, CommandParser]]:
     root = CommandParser(prog="control", add_help=False)
     subs = root.add_subparsers(dest="command", required=True, parser_class=CommandParser)
     for name in (
@@ -72,7 +72,16 @@ def parser() -> CommandParser:
     p.add_argument("left", type=positive)
     p.add_argument("right", type=positive)
     p.add_argument("--exact", action="store_true")
-    return root
+    return root, subs.choices
+
+
+def parser() -> CommandParser:
+    return _parsers()[0]
+
+
+def command_parsers() -> dict[str, CommandParser]:
+    """Fresh strict parsers for control commands; shared metadata, no API matching state."""
+    return _parsers()[1]
 
 
 def parse_tokens(arguments: list[str]) -> dict:

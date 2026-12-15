@@ -1,6 +1,6 @@
 # Independent control interface
 
-Start `progllm-sim repl` in a separate process. It communicates with the control HTTP listener, never the LLM API endpoints. Commands are parsed with `shlex` and strict `argparse`; names are case-sensitive, option abbreviations are rejected, unknown arguments produce errors, and natural language is never interpreted.
+Start `progllm-sim repl` in a separate process. Its `cmd2` frontend provides line editing, command/flag completion, and keyboard history, and communicates with the control HTTP listener, never the LLM API endpoints. The canonical control parser uses `shlex` and strict `argparse`; names are case-sensitive, option abbreviations are rejected, unknown arguments produce errors, and natural language is never interpreted. Original command text and JSON quoting are preserved through the frontend.
 
 The REPL owns no API conversation or rule-matching context. Inspection reads SQLite/configuration records. Mutations enter through the controller and create control/event audit records. The API is running by default, whether or not a REPL is connected.
 
@@ -8,7 +8,8 @@ The REPL owns no API conversation or rule-matching context. Inspection reads SQL
 
 | Command | Result |
 | --- | --- |
-| `help` | Exact supported syntax. |
+| `help`, `help COMMAND` | Exact syntax; command-specific help is REPL-local. |
+| `history [--clear]` | REPL-local accepted-command history; clear also resets keyboard history. |
 | `requests [--limit N] [--session ID]` | Recent interactions; default limit 20. |
 | `request ID` | Full capture, decoded/base64 bodies, redacted headers, recorded decision. |
 | `response ID` | Captured response status, headers, decoded/base64 body. |
@@ -36,6 +37,12 @@ Positive numeric IDs/counts are validated as 1..1000000. JSON arguments must be 
 ```text
 override next '{"content":"reply with spaces"}'
 ```
+
+Tab completion uses local command metadata and never makes a control HTTP request. Prefix completion does not enable abbreviated command execution: `requests --lim 5` is still rejected. Up/Down recalls typed input; `history` displays accepted control commands in issuance order, and does not execute them. Command history stays in memory, separate from API sessions, matches, and traces.
+
+Only the documented control commands and local help/history/quit commands are exposed. cmd2's shell, Python, aliases, macros, redirection, script loading, settings, and history replay/edit/save operations are disabled. Quotes, JSON strings, semicolons, and shell-like text inside quoted response data remain literal data. Ctrl+D/EOF or `quit`/`exit` ends the REPL; Ctrl+C cancels the current input/command without stopping the API.
+
+`--command` retains the direct single-control-command path and returns exit code 2 for a rejected command. Interactive/stdin loops report errors and continue until quit or EOF. Only root `help` is a control HTTP command; `help COMMAND` and `history` belong to the local frontend.
 
 ## Targeting and faults
 

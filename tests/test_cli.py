@@ -1,4 +1,5 @@
 import json
+import io
 import os
 import signal
 import socket
@@ -75,7 +76,7 @@ def live_server(tmp_path):
             assert process.returncode == 0
 
 
-def test_real_http_stream_repl_and_journal(live_server):
+def test_real_http_stream_repl_and_journal(live_server, tmp_path):
     api_url, control_url, env = live_server
     request = {
         "model": "fake",
@@ -136,6 +137,36 @@ def test_real_http_stream_repl_and_journal(live_server):
             "result"
         ]
         assert stats["paused"] is False
+    target = tmp_path / "must-not-exist"
+    script = (
+        'override next \'{"content":"pipe-controlled > | # ;"}\'\n'
+        + f"shell touch {target}\n"
+        + "history\nquit\n"
+    )
+    output = subprocess.run(
+        [sys.executable, "-m", "progllm_sim", "repl", "--url", control_url],
+        input=script,
+        capture_output=True,
+        text=True,
+        timeout=5,
+        env=env,
+    )
+    assert output.returncode == 0, output.stderr
+    assert "pipe-controlled" in output.stdout and "error:" in output.stderr
+    assert not target.exists()
+    with httpx.Client(timeout=5) as client:
+        response = client.post(
+            api_url + "/v1/chat/completions",
+            json={
+                "model": "fake",
+                "messages": [{"role": "user", "content": "after cmd2 override"}],
+            },
+        )
+        assert response.json()["choices"][0]["message"]["content"] == "pipe-controlled > | # ;"
+        controls = client.post(control_url + "/commands", json={"arguments": ["controls"]}).json()[
+            "result"
+        ]
+        assert controls[-1]["command"] == "override" and controls[-1]["status"] == "applied"
 
 
 def test_cli_validate_and_invalid_config(capsys, tmp_path):
@@ -150,8 +181,7 @@ def test_cli_validate_and_invalid_config(capsys, tmp_path):
 def test_repl_script_commands(monkeypatch, capsys):
     from progllm_sim.repl import ControlClient, run_repl
 
-    lines = iter(["help", "please pause", "quit"])
-    monkeypatch.setattr("builtins.input", lambda prompt: next(lines))
+    monkeypatch.setattr("sys.stdin", io.StringIO("help\nplease pause\nquit\n"))
     assert run_repl(ControlClient("http://unused.invalid")) == 0
     output = capsys.readouterr()
     assert "Explicit commands" in output.out

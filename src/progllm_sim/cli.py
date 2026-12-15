@@ -112,7 +112,7 @@ def main(argv: list[str] | None = None) -> int:
     p = subs.add_parser("repl", help="Connect a separate deterministic developer REPL")
     p.add_argument("--url", default="http://127.0.0.1:9902")
     p.add_argument("--token-env", default="PROGLLM_CONTROL_TOKEN")
-    p.add_argument("--command", dest="repl_command", help="Run one explicit command and exit")
+    p.add_argument("--command", dest="repl_command", help="Run one control command and exit")
     p = subs.add_parser("validate", help="Validate configuration and load all fixtures")
     p.add_argument("config", type=Path)
     args = parser.parse_args(argv)
