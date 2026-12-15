@@ -176,10 +176,12 @@ quit
 
 `next`, `request:ID`, and `session:ID` interventions are one-shot and audited. `step N` releases N requests through the processing gate in queue order; it requires paused processing. Replay defaults to a fresh session and records a new interaction with `replay_of`. Compare normalizes transport-generated IDs/timestamps unless `--exact` is used. Inspection commands read stored decisions and never rerun matching or advance sessions.
 
-The REPL can also run a single control command with `--command`, or read commands from stdin through the cmd2 loop. Piped input produces plain JSON results without a prompt/banner:
+The REPL defaults to human-readable output: grouped help with examples, tables for short lists, and expanded details for nested or multiline records. Captured response text is displayed without escaping newlines or interpreting markup, and is never truncated; terminal control characters are escaped. It can also run one command with `--command`, or read commands from stdin without a prompt/banner. Use `--json` explicitly for machine-readable output:
 
 ```bash
+uv run progllm-sim repl --command 'help override'
 uv run progllm-sim repl --command 'stats'
+uv run progllm-sim repl --json --command 'stats'
 printf 'requests\nstats\nquit\n' | uv run progllm-sim repl
 ```
 

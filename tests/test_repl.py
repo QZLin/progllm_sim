@@ -17,9 +17,11 @@ class RecordingClient:
         return {"command": line, "literal": "[red]世界[/red]"}
 
 
-def application(script=""):
+def application(script="", *, json_output=True):
     client, stdout, stderr = RecordingClient(), io.StringIO(), io.StringIO()
-    app = ControlRepl(client, stdin=io.StringIO(script), stdout=stdout, stderr=stderr)
+    app = ControlRepl(
+        client, stdin=io.StringIO(script), stdout=stdout, stderr=stderr, json_output=json_output
+    )
     return app, client, stdout, stderr
 
 
@@ -148,7 +150,7 @@ def test_cmd2_eof_and_exit_stop_without_extra_output(script):
 
 def test_single_command_mode_still_returns_json_and_error_code(capsys):
     client = RecordingClient()
-    assert run_repl(client, "stats") == 0
+    assert run_repl(client, "stats", json_output=True) == 0
     assert json.loads(capsys.readouterr().out)["command"] == "stats"
 
     class RejectedClient:
@@ -157,3 +159,62 @@ def test_single_command_mode_still_returns_json_and_error_code(capsys):
 
     assert run_repl(RejectedClient(), "stats") == 2
     assert "error: rejected" in capsys.readouterr().err
+
+
+@pytest.mark.smoke
+def test_human_help_is_local_grouped_and_has_examples():
+    app, client, stdout, stderr = application("help\nhelp override\nquit\n", json_output=False)
+    assert app.cmdloop() == 0
+    text = stdout.getvalue()
+    assert "Inspect interactions\n" in text
+    assert "Control processing\n" in text
+    assert "usage: override target value" in text
+    assert "TARGET: next | request:ID | session:ID" in text
+    assert "Example:\n  override next" in text
+    assert "\\n" not in text
+    assert not text.startswith("{")
+    assert client.lines == [] and stderr.getvalue() == ""
+
+
+def test_default_output_renders_tables_details_and_literal_bodies():
+    from progllm_sim.repl_display import format_output
+
+    rows = [
+        {"id": 1, "session": "世界", "status": 200},
+        {"id": 2, "session": "test", "status": 503},
+    ]
+    text = format_output(rows)
+    assert "ID  SESSION  STATUS\n" in text
+    assert "世界" in text and "503" in text
+    body = "[red]世界[/red]\n" + "x" * 200 + '\n{"message": "original JSON"}'
+    text = format_output({"response_body": body, "decision": {"confidence": 0.75}, "waiting": []})
+    assert "response body:\n  [red]世界[/red]\n  " + "x" * 200 in text
+    assert '  {"message": "original JSON"}' in text
+    assert "decision:\n  confidence: 0.75" in text
+    assert "waiting:\n  (none)" in text
+    assert "\\n" not in text
+
+
+def test_human_terminal_controls_are_escaped_and_json_remains_exact():
+    from progllm_sim.repl_display import format_output
+
+    data = {"body": "\x1b[2Jraw\rtext\x00", "paused": True, "missing": None}
+    text = format_output(data)
+    assert "body: \\x1b[2Jraw\\x0dtext\\x00" in text
+    assert "paused: yes" in text
+    assert "\x1b" not in text
+    assert json.loads(format_output(data, json_output=True)) == data
+
+
+def test_human_history_and_single_command_help(capsys):
+    app, client, stdout, stderr = application(
+        "stats\nhistory\nhistory --clear\nhistory\nquit\n", json_output=False
+    )
+    app.cmdloop()
+    text = stdout.getvalue()
+    assert "command: stats" in text and "[red]世界[/red]" in text
+    assert "ID  COMMAND" in text and "cleared: yes" in text and "(none)" in text
+    assert client.lines == ["stats"] and stderr.getvalue() == ""
+    assert run_repl(client, "help requests") == 0
+    assert "usage: requests" in capsys.readouterr().out
+    assert client.lines == ["stats"]

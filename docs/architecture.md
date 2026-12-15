@@ -38,6 +38,7 @@ flowchart LR
 | `runtime.py` | Processing orchestration, per-session state serialization, explicit replay. |
 | `control.py` | Strict command parsing, observation, admission gate, targeted one-shot interventions, audits. |
 | `repl.py` | cmd2 stdin/interactive frontend, strict original-text dispatch over control HTTP, local command history and completion, no API context. |
+| `repl_display.py` | Human help, tables and details, plus explicit JSON formatting; no dispatch or matching. |
 | `config.py` | TOML/JSON/YAML validation and local eager fixture loading. |
 | `cli.py` | `serve`, `validate`, `repl`, coordinated two-listener shutdown. |
 

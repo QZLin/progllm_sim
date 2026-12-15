@@ -4,6 +4,12 @@ Start `progllm-sim repl` in a separate process. Its `cmd2` frontend provides lin
 
 The REPL owns no API conversation or rule-matching context. Inspection reads SQLite/configuration records. Mutations enter through the controller and create control/event audit records. The API is running by default, whether or not a REPL is connected.
 
+## Output
+
+The default output is for people: `help` groups commands by purpose, `help COMMAND` shows validated syntax and an example, short lists use tables, and nested records use indented fields. Long values and captured bodies remain complete; multiline text keeps its line breaks. Terminal control characters are escaped and markup is treated literally.
+
+Use `progllm-sim repl --json` for JSON results, including stdin scripts, or `progllm-sim repl --json --command stats` for a single JSON document. This is a frontend display option; control HTTP replies remain JSON in every mode. Output formatting never reruns matching or changes API state.
+
 ## Commands
 
 | Command | Result |
@@ -42,7 +48,7 @@ Tab completion uses local command metadata and never makes a control HTTP reques
 
 Only the documented control commands and local help/history/quit commands are exposed. cmd2's shell, Python, aliases, macros, redirection, script loading, settings, and history replay/edit/save operations are disabled. Quotes, JSON strings, semicolons, and shell-like text inside quoted response data remain literal data. Ctrl+D/EOF or `quit`/`exit` ends the REPL; Ctrl+C cancels the current input/command without stopping the API.
 
-`--command` retains the direct single-control-command path and returns exit code 2 for a rejected command. Interactive/stdin loops report errors and continue until quit or EOF. Only root `help` is a control HTTP command; `help COMMAND` and `history` belong to the local frontend.
+`--command` runs one validated REPL command, including local help/history, and returns exit code 2 for a rejected command. Interactive/stdin loops report errors and continue until quit or EOF. The HTTP interface supports root `help`; all REPL help and history commands are handled locally without HTTP.
 
 ## Targeting and faults
 

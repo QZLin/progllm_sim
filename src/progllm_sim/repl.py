@@ -11,7 +11,8 @@ import urllib.request
 
 import cmd2
 
-from .control import HELP, CommandParser, command_parsers, parse_line
+from .control import CommandParser, command_parsers, parse_line
+from .repl_display import format_output, help_text
 
 
 class ControlClient:
@@ -54,8 +55,10 @@ class ControlRepl(cmd2.Cmd):
         stdin: TextIO | None = None,
         stdout: TextIO | None = None,
         stderr: TextIO | None = None,
+        json_output: bool = False,
     ):
         self.client = client
+        self.json_output = json_output
         self.control_parsers = command_parsers()
         self.error_stream = stderr if stderr is not None else sys.stderr
         super().__init__(
@@ -111,8 +114,8 @@ class ControlRepl(cmd2.Cmd):
 
     def _output(self, result: object) -> None:
         self.last_result = result
-        # Plain JSON: no Rich markup interpretation or terminal-width wrapping.
-        self.stdout.write(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
+        # Render literal text without Rich markup interpretation.
+        self.stdout.write(format_output(result, json_output=self.json_output) + "\n")
         self.stdout.flush()
 
     def onecmd_plus_hooks(
@@ -150,25 +153,9 @@ class ControlRepl(cmd2.Cmd):
 
     def do_help(self, statement: cmd2.Statement) -> None:
         tokens = self._parse(statement.raw)
-        if len(tokens) == 1:
-            self._output(
-                {
-                    "help": HELP
-                    + "REPL-only: help [COMMAND], history [--clear]. Tab completes command names and flags; arrows navigate history.\n"
-                }
-            )
-        else:
-            name = tokens[1]
-            text = (
-                self.control_parsers[name].format_help()
-                if name in self.control_parsers
-                else "history [--clear]"
-                if name == "history"
-                else "help [COMMAND]"
-                if name == "help"
-                else name
-            )
-            self._output({"help": text})
+        self._output(
+            {"help": help_text(self.control_parsers, tokens[1] if len(tokens) > 1 else None)}
+        )
 
     def do_history(self, statement: cmd2.Statement) -> None:
         if "--clear" in self._parse(statement.raw)[1:]:
@@ -220,12 +207,15 @@ for _name in command_parsers():
         setattr(ControlRepl, f"complete_{_name}", ControlRepl._complete_control)
 
 
-def run_repl(client: ControlClient, command: str | None = None) -> int:
+def run_repl(
+    client: ControlClient, command: str | None = None, *, json_output: bool = False
+) -> int:
     if command is not None:
         try:
-            print(json.dumps(client.execute(command), ensure_ascii=False, indent=2))
-            return 0
+            app = ControlRepl(client, json_output=json_output)
+            app.onecmd_plus_hooks(command)
+            return 2 if app.last_result is False else 0
         except ValueError as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 2
-    return ControlRepl(client).cmdloop()
+    return ControlRepl(client, json_output=json_output).cmdloop()
