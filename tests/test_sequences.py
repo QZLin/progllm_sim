@@ -17,6 +17,7 @@ def tool_result(request, message, content):
     )
 
 
+@pytest.mark.smoke
 async def test_explore_adapts_to_actual_tools_and_results(make_runtime):
     runtime = make_runtime()
     request = payload("briefly explore this project", [LIST, READ])

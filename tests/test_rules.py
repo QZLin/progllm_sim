@@ -8,6 +8,7 @@ from progllm_sim.extraction import Context
 from progllm_sim.matching import Similarity
 
 
+@pytest.mark.smoke
 async def test_priority_conditions_and_all_rule_scores(make_runtime):
     runtime = make_runtime(
         {

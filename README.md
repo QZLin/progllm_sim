@@ -44,7 +44,7 @@ uv run progllm-sim serve --config examples/windows.toml
 uv run progllm-sim repl
 ```
 
-[examples/windows.toml](examples/windows.toml) sets `tool_shell = "powershell"` so exploration's shell fallback generates `Get-ChildItem`, `Get-Content`, and `Select-String` calls. The setting describes the **agent's shell**, independently of the simulator's host OS; keep `posix` when the agent uses Bash. Dedicated file tools work in either case. Windows drive/UNC paths and quoted paths with spaces are retained. Optional control authentication uses `$env:PROGLLM_CONTROL_TOKEN = "local-token"` in both terminals. CI covers Windows and Linux on Python 3.11 and 3.14.
+[examples/windows.toml](examples/windows.toml) sets `tool_shell = "powershell"` so exploration's shell fallback generates `Get-ChildItem`, `Get-Content`, and `Select-String` calls. The setting describes the **agent's shell**, independently of the simulator's host OS; keep `posix` when the agent uses Bash. Dedicated file tools work in either case. Windows drive/UNC paths and quoted paths with spaces are retained. Optional control authentication uses `$env:PROGLLM_CONTROL_TOKEN = "local-token"` in both terminals. Release and on-demand CI cover Windows and Linux on Python 3.11 and 3.14.
 
 ## Program responses with TOML
 
@@ -169,7 +169,25 @@ npm install --prefix .harness-deps --no-audit --no-fund @deepseek-ai/dsh@0.3.0-r
 uv run python examples/deepseek_harness_smoke.py --dsh .harness-deps/node_modules/@deepseek-ai/dsh/lib/bin.js --output .harness-evidence
 ```
 
-It launches real `dsh headless` processes and a local simulator, creates an isolated project, and verifies actual `glob`/`read` tool execution, fixture matching, pause/step/targeted override, and an injected HTTP 503. Only Harness executes its filesystem tools. The simulator remains an upstream response generator. JSONL Agent events, raw SQLite captures, overlays, and a report are retained under the fresh output directory. CI runs this smoke on Linux and Windows; Node/dsh are not simulator runtime dependencies.
+It launches real `dsh headless` processes and a local simulator, creates an isolated project, and verifies actual `glob`/`read` tool execution, fixture matching, pause/step/targeted override, and an injected HTTP 503. Only Harness executes its filesystem tools. The simulator remains an upstream response generator. JSONL Agent events, raw SQLite captures, overlays, and a report are retained under the fresh output directory. CI runs this smoke on releases or when requested manually; Node/dsh are not simulator runtime dependencies.
+
+## CI tiers
+
+| Trigger | Checks |
+| --- | --- |
+| Push / pull request | One Linux/Python 3.14 job: Ruff, both example configs, and six marked core smoke tests. |
+| Published GitHub release | Full Python suite and builds on Linux/Windows × Python 3.11/3.14, plus real Harness smoke on both platforms. |
+| Manual `Full validation` | Choose `python`, `harness`, or `full`, and `linux`, `windows`, or `all`. Defaults to Python tests on Linux. |
+
+Local quick checks use `uv run pytest -m smoke -q`; `uv run pytest` still runs the full Python suite. Ordinary pushes do not install Node/dsh or run Windows jobs. A tag push alone does not trigger comprehensive validation; publishing a GitHub release does.
+
+Run selected CI checks from **Actions → Full validation → Run workflow**, or with GitHub CLI:
+
+```bash
+gh workflow run full.yml -f suite=python -f platform=windows
+gh workflow run full.yml -f suite=harness -f platform=linux
+gh workflow run full.yml -f suite=full -f platform=all
+```
 
 ## Verify and package
 

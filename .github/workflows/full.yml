@@ -1,0 +1,68 @@
+name: Full validation
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Tests to run
+        type: choice
+        default: python
+        options: [python, harness, full]
+      platform:
+        description: Platforms to test
+        type: choice
+        default: linux
+        options: [linux, windows, all]
+
+concurrency:
+  group: full-${{ github.event_name }}-${{ github.ref }}-${{ inputs.suite || 'full' }}-${{ inputs.platform || 'all' }}
+  cancel-in-progress: ${{ github.event_name != 'release' }}
+
+jobs:
+  python:
+    if: ${{ github.event_name == 'release' || inputs.suite == 'python' || inputs.suite == 'full' }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON((github.event_name == 'release' || inputs.platform == 'all') && '["ubuntu-latest","windows-latest"]' || inputs.platform == 'windows' && '["windows-latest"]' || '["ubuntu-latest"]') }}
+        python: ["3.11", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: uv sync --locked
+      - run: uv run pytest
+      - run: uv run ruff check src tests examples
+      - run: uv run ruff format --check src tests examples
+      - run: uv run progllm-sim validate examples/simulator.toml
+      - run: uv run progllm-sim validate examples/windows.toml
+      - run: uv build
+
+  harness:
+    if: ${{ github.event_name == 'release' || inputs.suite == 'harness' || inputs.suite == 'full' }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON((github.event_name == 'release' || inputs.platform == 'all') && '["ubuntu-latest","windows-latest"]' || inputs.platform == 'windows' && '["windows-latest"]' || '["ubuntu-latest"]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.3"
+      - run: uv sync --locked
+      - run: npm install --prefix .harness-deps --no-audit --no-fund @deepseek-ai/dsh@0.3.0-rc.2
+      - run: uv run python examples/deepseek_harness_smoke.py --dsh .harness-deps/node_modules/@deepseek-ai/dsh/lib/bin.js --output .harness-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: harness-${{ matrix.os }}
+          path: .harness-evidence
+          include-hidden-files: true

@@ -15,6 +15,7 @@ async def wait_for_waiting(runtime, count):
     await asyncio.wait_for(wait(), 2)
 
 
+@pytest.mark.smoke
 async def test_pause_step_resume_and_targeted_override(make_runtime):
     runtime = make_runtime({"mode": "echo"})
     async with api_client(runtime) as api, control_client(runtime) as control:

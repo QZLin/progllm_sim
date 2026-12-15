@@ -7,6 +7,7 @@ import pytest
 from conftest import LIST, READ, SHELL, api_client, assistant, payload
 
 
+@pytest.mark.smoke
 async def test_echo_raw_capture_and_header_redaction(make_runtime):
     runtime = make_runtime({"mode": "echo"})
     raw = b'{ "model":"fake", "messages":[{"role":"user", "content":"hello \\u4e16\\u754c"}] }\n'
@@ -118,6 +119,7 @@ async def test_stream_text_usage_and_exact_wire_capture(make_runtime):
     ) >= len(frames)
 
 
+@pytest.mark.smoke
 async def test_stream_tool_arguments_reconstruct(make_runtime):
     runtime = make_runtime({"stream_chunk_size": 3})
     async with api_client(runtime) as client:
@@ -150,6 +152,7 @@ async def test_api_no_local_tool_execution(make_runtime, tmp_path):
     assert not target.exists()
 
 
+@pytest.mark.smoke
 async def test_tool_choice_none_required_named(make_runtime):
     runtime = make_runtime()
     async with api_client(runtime) as client:
