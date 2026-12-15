@@ -91,14 +91,39 @@ class Runtime:
             return explicit
         try:
             payload = json.loads(raw)
-            root = next(
-                (
-                    m
-                    for m in payload.get("messages", [])
-                    if isinstance(m, dict) and m.get("role") == "user"
-                ),
-                {},
-            )
+            if isinstance(payload, dict) and "messages" not in payload:
+                previous = payload.get("previous_response_id")
+                if isinstance(previous, str):
+                    rows = self.journal.rows(
+                        "SELECT session FROM api_responses WHERE id=?", (previous,)
+                    )
+                    if rows:
+                        return rows[0]["session"]
+                source = payload.get("input", [])
+                if isinstance(source, str):
+                    root = {"role": "user", "content": source}
+                else:
+                    root = (
+                        next(
+                            (
+                                item
+                                for item in source
+                                if isinstance(item, dict) and item.get("role") == "user"
+                            ),
+                            {},
+                        )
+                        if isinstance(source, list)
+                        else {}
+                    )
+            else:
+                root = next(
+                    (
+                        m
+                        for m in payload.get("messages", [])
+                        if isinstance(m, dict) and m.get("role") == "user"
+                    ),
+                    {},
+                )
             seed = json.dumps(
                 [payload.get("model"), root], sort_keys=True, ensure_ascii=False
             ).encode()
@@ -106,12 +131,16 @@ class Runtime:
             seed = raw
         return "auto-" + hashlib.sha256(seed).hexdigest()[:24]
 
-    async def process(self, raw: bytes, session: str, iid: int) -> tuple[int, dict, dict, dict]:
+    async def process(
+        self, raw: bytes, session: str, iid: int, *, payload: dict | None = None
+    ) -> tuple[int, dict, dict, dict]:
         if len(raw) > self.config.max_body_bytes:
             return 413, error("Request body exceeds configured limit"), {"source": "body_limit"}, {}
         try:
             payload = validate_payload(
-                json.loads(
+                payload
+                if payload is not None
+                else json.loads(
                     raw,
                     parse_constant=lambda x: (_ for _ in ()).throw(
                         ValueError("Nonfinite JSON value")
@@ -250,8 +279,9 @@ class Runtime:
 
     async def replay(self, iid: int, session: str | None = None) -> dict:
         row = self.journal.interaction(iid)
-        if row["path"].split("?")[0] not in {"/v1/chat/completions", "/chat/completions"}:
-            raise ValueError("Only captured Chat Completion requests can be replayed")
+        path = row["path"].split("?")[0]
+        if path not in {"/v1/chat/completions", "/chat/completions", "/v1/responses"}:
+            raise ValueError("Only captured Chat Completion or Responses requests can be replayed")
         session = (
             self.session_id(row["request_body"], session)
             if session is not None
@@ -265,8 +295,19 @@ class Runtime:
             row["request_body"],
             iid,
         )
-        status, body, decision, options = await self.process(row["request_body"], session, new_id)
-        frames, media_type = self.generator.wire(body, status, options, self.config)
+        if path == "/v1/responses":
+            from .responses_api import ResponsesAdapter
+
+            adapter = ResponsesAdapter(self)
+            status, body, decision, options = await adapter.process(
+                row["request_body"], session, new_id
+            )
+            frames, media_type = adapter.wire(body, status, options)
+        else:
+            status, body, decision, options = await self.process(
+                row["request_body"], session, new_id
+            )
+            frames, media_type = self.generator.wire(body, status, options, self.config)
         wire = b"".join(frames)
         self.journal.complete(
             new_id,

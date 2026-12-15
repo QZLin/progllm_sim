@@ -26,13 +26,15 @@ flowchart LR
 | Module | Responsibility |
 | --- | --- |
 | `api.py` | Separate Starlette API/control apps; ASGI body and header capture; streaming responses. |
-| `journal.py` | SQLite captures, event trace, durable session records, header redaction, base64 inspection. |
+| `journal.py` | SQLite captures, event trace, sessions, Files BLOBs, Responses objects/history, header redaction, base64 inspection. |
 | `extraction.py` | API message text extraction and configurable matching scopes. |
 | `matching.py` | Deterministic string/token/character TF-IDF metrics. |
 | `rules.py` | Priority/condition evaluation, complete rule trace, per-session response cursors. |
 | `smart.py` | Small intent vocabulary, tool discovery/ranking, aliases, extraction, schema coercion/validation. |
 | `sequences.py` | Configured state machines and built-in adaptive exploration; waits for agent-supplied tool results. |
 | `responses.py` | OpenAI JSON and indexed SSE deltas; tool-choice checks; shared fault wire formatting. |
+| `responses_api.py` | Responses input normalization, previous-response context, output items, named SSE, stored-response retrieval. |
+| `files.py` | Multipart uploads, file metadata/listing, byte-exact content, expiry, and deletion. |
 | `runtime.py` | Processing orchestration, per-session state serialization, explicit replay. |
 | `control.py` | Strict command parsing, observation, admission gate, targeted one-shot interventions, audits. |
 | `repl.py` | Independent stdin/interactive client over control HTTP, no API context. |
@@ -53,6 +55,6 @@ The repository was initially empty. The following upstream sources informed the 
 * [Starlette](https://github.com/encode/starlette): its lightweight ASGI application, streaming response, and test transport support fit separate listeners without a larger framework. FastAPI was also inspected; its extra request-model layer was unnecessary for retaining flexible raw API requests.
 * Python standard library: SQLite, `tomllib`, `difflib`, regex, JSON, hashing, and urllib provide most functionality.
 * [jsonschema](https://github.com/python-jsonschema/jsonschema): reused schema checking and instance validation instead of implementing a partial validator. External reference forms are rejected before any validation.
-* Uvicorn serves ASGI; PyYAML only supports optional YAML configs. HTTPX, pytest, pytest-asyncio, and Ruff are development dependencies.
+* Uvicorn serves ASGI; PyYAML supports optional YAML configs; python-multipart supports Starlette's upload parser. HTTPX, pytest, pytest-asyncio, and Ruff are development dependencies. The official OpenAI Python SDK was used for optional real-HTTP compatibility checks and is not a simulator runtime dependency.
 
 No upstream harness source is bundled or executed. The runtime imports no LLM SDK, model library, tokenizer download, GPU stack, or outbound HTTP client. The REPL's standard-library client talks only to the explicitly configured control URL.

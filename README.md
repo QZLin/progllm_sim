@@ -13,7 +13,7 @@ uv run progllm-sim validate examples/simulator.toml
 uv run progllm-sim serve --config examples/simulator.toml --db simulator.sqlite3
 ```
 
-The API listens on `http://127.0.0.1:9902`, the control interface on `http://127.0.0.1:9903`. Configure an OpenAI Chat Completions client with base URL `http://127.0.0.1:9902/v1` and any dummy API key. Any requested model name is accepted; `/v1/models` lists the configured model.
+The API listens on `http://127.0.0.1:9902`, the control interface on `http://127.0.0.1:9903`. Configure an OpenAI client with base URL `http://127.0.0.1:9902/v1` and any dummy API key. Any requested model name is accepted; `/v1/models` lists the configured model. Both Chat Completions and Responses are supported.
 
 ```bash
 curl http://127.0.0.1:9902/v1/chat/completions \
@@ -32,6 +32,33 @@ uv run python examples/explore_client.py
 ```
 
 Add `"stream": true` to request SSE. Streaming includes role/content deltas, indexed tool calls with argument deltas, finish reasons, optional `stream_options.include_usage`, and `[DONE]`. HTTP errors are returned as JSON with an `error` object. `tool_choice` (`auto`, `none`, `required`, named function) and `parallel_tool_calls=false` are respected. Only `n=1` is supported. Sampling/token-limit fields are accepted but do not invoke sampling or truncate configured replies. Usage counts are deterministic character-based approximations.
+
+## Models, Responses, and Files
+
+| Endpoint | Behavior |
+| --- | --- |
+| `GET /v1/models`, `GET /v1/models/{id}` | List and inspect the configured model. Unknown IDs return JSON 404. |
+| `POST /v1/responses` | Generate text or function calls using the same rules, smart mode, sequences, and explicit controls. |
+| `GET /v1/responses/{id}` | Retrieve a stored response; `?stream=true` returns its named SSE events. |
+| `GET /v1/responses/{id}/input_items` | Inspect input items with cursor pagination. |
+| `DELETE /v1/responses/{id}` | Delete the stored response object. |
+| `POST /v1/files`, `GET /v1/files` | Multipart upload and paginated listing with purpose/order filters. |
+| `GET /v1/files/{id}`, `GET /v1/files/{id}/content` | Inspect metadata or download exact original bytes. |
+| `DELETE /v1/files/{id}` | Delete the uploaded file object. |
+
+Responses accepts string input, message lists, function-call history/results, and `previous_response_id`. Uploaded UTF-8 text files can be attached as `input_file` parts. Responses streaming uses named events such as `response.output_text.delta`, `response.function_call_arguments.delta`, and terminal `response.completed`; it does not use the Chat Completions `[DONE]` marker. Response objects and uploaded bytes survive restart in SQLite.
+
+```bash
+curl http://127.0.0.1:9902/v1/responses \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"progllm-sim","input":"hello simulator"}'
+curl http://127.0.0.1:9902/v1/files -F purpose=user_data -F file=@README.md
+
+# Optional official-SDK example; the server itself does not depend on this SDK:
+uv run --with openai python examples/openai_client.py
+```
+
+See the [API reference](docs/api.md) for request formats, retention, streaming, attachment limits, and protocol boundaries.
 
 ## Windows
 
@@ -154,11 +181,11 @@ See [control reference](docs/control.md) for command validation, audit records, 
 
 ## Storage and boundaries
 
-SQLite stores interaction bodies as BLOBs, ordered request/response header pairs, rule decisions, chunk/event traces, session cursors, active sequences, and control audit records. `request`/`response` include decoded text and base64 for byte-exact recovery. Body whitespace, JSON escape spelling, and SSE bytes are preserved. Capture occurs at ASGI request/response boundaries; TCP framing and server-added HTTP transport headers are outside the journal.
+SQLite stores interaction bodies as BLOBs, ordered request/response header pairs, rule decisions, chunk/event traces, session cursors, active sequences, control audit records, uploaded file bytes, and stored Responses objects. `request`/`response` include decoded text and base64 for byte-exact recovery. Body whitespace, JSON escape spelling, multipart payloads, and SSE bytes are preserved. Capture occurs at ASGI request/response boundaries; TCP framing and server-added HTTP transport headers are outside the journal.
 
 Set `X-Simulator-Session` for independent test conversations. Without it, the simulator hashes the model and first user message; repeated conversations with the same root share state. Sessions and sequence progress survive restart. Pauses and pending controls expire on restart and remain in the audit history. Run one service process per database; multi-worker coordination is outside this implementation.
 
-The protocol currently covers OpenAI Chat Completions. DeepSeek Harness connects through its bundled `llm-pi-ai` plugin using `api: openai-completions`; its native DeepSeek adapter uses a different Messages protocol. See the [real Harness smoke](docs/deepseek-harness.md) for the tested configuration and request traces.
+The protocol covers OpenAI Chat Completions, Responses, and Files. DeepSeek Harness was tested through its bundled `llm-pi-ai` plugin using `api: openai-completions`; its native DeepSeek adapter uses a different Messages protocol. See the [real Harness smoke](docs/deepseek-harness.md) for the tested configuration and request traces.
 
 ## Real DeepSeek Harness smoke
 
@@ -175,7 +202,7 @@ It launches real `dsh headless` processes and a local simulator, creates an isol
 
 | Trigger | Checks |
 | --- | --- |
-| Push / pull request | One Linux/Python 3.14 job: Ruff, both example configs, and six marked core smoke tests. |
+| Push / pull request | One Linux/Python 3.14 job: Ruff, both example configs, and marked core smoke tests. |
 | Published GitHub release | Full Python suite and builds on Linux/Windows × Python 3.11/3.14, plus real Harness smoke on both platforms. |
 | Manual `Full validation` | Choose `python`, `harness`, or `full`, and `linux`, `windows`, or `all`. Defaults to Python tests on Linux. |
 

@@ -6,11 +6,14 @@ import asyncio
 import secrets
 
 from starlette.applications import Starlette
+from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 
 from .responses import error
+from .files import APIError, files_routes
+from .responses_api import ResponsesAdapter
 from .runtime import Runtime
 
 
@@ -114,32 +117,32 @@ class CaptureMiddleware:
 
 def create_api(runtime: Runtime | None = None):
     runtime = runtime or Runtime()
+    adapter = ResponsesAdapter(runtime)
 
     async def health(request: Request):
         return JSONResponse({"status": "ok", "service": "progllm-sim"})
 
-    async def models(request: Request):
+    async def api_error(request: Request, exc: HTTPException):
         return JSONResponse(
-            {
-                "object": "list",
-                "data": [
-                    {
-                        "id": runtime.config.model,
-                        "object": "model",
-                        "created": 0,
-                        "owned_by": "simulator",
-                    }
-                ],
-            }
+            error(str(exc.detail)), status_code=exc.status_code, headers=exc.headers
         )
 
-    async def completion(request: Request):
-        sim = request.scope["sim"]
-        status, body, decision, options = await runtime.process(
-            sim["raw"], sim["session"], sim["id"]
-        )
-        sim["decision"] = decision
-        frames, media_type = runtime.generator.wire(body, status, options, runtime.config)
+    async def models(request: Request):
+        model = {
+            "id": runtime.config.model,
+            "object": "model",
+            "created": 0,
+            "owned_by": "simulator",
+        }
+        if "model_id" in request.path_params:
+            if request.path_params["model_id"] != runtime.config.model:
+                return JSONResponse(
+                    error("Unknown model: " + request.path_params["model_id"]), status_code=404
+                )
+            return JSONResponse(model)
+        return JSONResponse({"object": "list", "data": [model]})
+
+    def deliver(status, frames, media_type, options):
         if status == 200 and options.get("stream"):
 
             async def chunks():
@@ -156,13 +159,65 @@ def create_api(runtime: Runtime | None = None):
             )
         return Response(b"".join(frames), status_code=status, media_type=media_type)
 
+    async def completion(request: Request):
+        sim = request.scope["sim"]
+        status, body, decision, options = await runtime.process(
+            sim["raw"], sim["session"], sim["id"]
+        )
+        sim["decision"] = decision
+        frames, media_type = runtime.generator.wire(body, status, options, runtime.config)
+        return deliver(status, frames, media_type, options)
+
+    async def responses(request: Request):
+        sim = request.scope["sim"]
+        status, body, decision, options = await adapter.process(
+            sim["raw"], sim["session"], sim["id"]
+        )
+        sim["decision"] = decision
+        frames, media_type = adapter.wire(body, status, options)
+        return deliver(status, frames, media_type, options)
+
+    async def response_item(request: Request):
+        try:
+            response_id = request.path_params["response_id"]
+            record = adapter.get(response_id)
+            if request.method == "DELETE":
+                runtime.journal.execute("DELETE FROM api_responses WHERE id=?", (response_id,))
+                runtime.journal.event(
+                    "response.deleted", {"id": response_id}, request.scope["sim"]["id"]
+                )
+                return JSONResponse({"id": response_id, "object": "response", "deleted": True})
+            if request.url.path.endswith("/input_items"):
+                return JSONResponse(adapter.input_items(response_id, request.query_params))
+            if request.url.path.endswith("/cancel"):
+                return JSONResponse(
+                    error(
+                        "Only background responses can be cancelled; this response is already finished"
+                    ),
+                    status_code=400,
+                )
+            if request.query_params.get("stream") in {"true", "1"}:
+                options = {"stream": True}
+                frames, media_type = adapter.wire(record["body"], 200, options)
+                return deliver(200, frames, media_type, options)
+            return JSONResponse(record["body"])
+        except APIError as exc:
+            return JSONResponse(error(str(exc)), status_code=exc.status)
+
     app = Starlette(
         routes=[
             Route("/health", health),
             Route("/v1/models", models),
+            Route("/v1/models/{model_id:path}", models),
             Route("/v1/chat/completions", completion, methods=["POST"]),
             Route("/chat/completions", completion, methods=["POST"]),
-        ]
+            Route("/v1/responses", responses, methods=["POST"]),
+            Route("/v1/responses/{response_id}/input_items", response_item),
+            Route("/v1/responses/{response_id}/cancel", response_item, methods=["POST"]),
+            Route("/v1/responses/{response_id}", response_item, methods=["GET", "DELETE"]),
+            *files_routes(runtime),
+        ],
+        exception_handlers={HTTPException: api_error},
     )
     app.state.runtime = runtime
     app.add_middleware(CaptureMiddleware, runtime=runtime)

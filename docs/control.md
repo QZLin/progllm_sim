@@ -1,6 +1,6 @@
 # Independent control interface
 
-Start `progllm-sim repl` in a separate process. It communicates with the control HTTP listener, never the Chat Completions endpoint. Commands are parsed with `shlex` and strict `argparse`; names are case-sensitive, option abbreviations are rejected, unknown arguments produce errors, and natural language is never interpreted.
+Start `progllm-sim repl` in a separate process. It communicates with the control HTTP listener, never the LLM API endpoints. Commands are parsed with `shlex` and strict `argparse`; names are case-sensitive, option abbreviations are rejected, unknown arguments produce errors, and natural language is never interpreted.
 
 The REPL owns no API conversation or rule-matching context. Inspection reads SQLite/configuration records. Mutations enter through the controller and create control/event audit records. The API is running by default, whether or not a REPL is connected.
 
@@ -25,7 +25,7 @@ The REPL owns no API conversation or rule-matching context. Inspection reads SQL
 | `inject TARGET JSON` | Queue an HTTP fault for one matching request. |
 | `controls` | Audit list with `pending`, `applied`, `cancelled`, or `expired` status. |
 | `cancel CONTROL_ID` | Cancel a pending one-shot intervention. |
-| `replay ID [--session ID]` | Replay recorded Chat Completion bytes through current API processing; record a new interaction. |
+| `replay ID [--session ID]` | Replay recorded Chat Completions or Responses bytes through current API processing; record a new interaction. |
 | `compare LEFT RIGHT [--exact]` | Compare requests, statuses, and responses; emit a unified difference. |
 | `config` | Loaded runtime configuration. |
 | `stats` | Interaction/error/session counts, gate state, waiting IDs, queued controls. |
@@ -61,7 +61,7 @@ Unknown fields, empty fault objects, bad types, unavailable rules, completed req
 
 ## Pause and state semantics
 
-Capture precedes parsing/admission: paused valid Chat Completion requests appear immediately in `requests` with null status. Validation errors, health, and model listing remain responsive. A pause affects requests that have not passed the gate; it does not interrupt already admitted generation or token streaming. `step` controls request admission, not individual SSE frames or agent tools. Permits can be queued before a request arrives.
+Capture precedes parsing/admission: paused valid Chat Completions and Responses requests appear immediately in `requests` with null status. Validation errors, health, model/file queries, and stored-response retrieval remain responsive. A pause affects requests that have not passed the gate; it does not interrupt already admitted generation or token streaming. `step` controls request admission, not individual SSE frames or agent tools. Permits can be queued before a request arrives.
 
 Requests in one session serialize state updates after admission. Inspecting requests, matching decisions, configuration, sessions, and statistics does not change turns or sequence cursors. An override leaves the active sequence/cursors in place while delivering one response. A forced sequence rule starts that sequence. A successful normal response commits state; generated HTTP errors do not. A deliberate truncated/malformed HTTP 200 response commits generated state.
 

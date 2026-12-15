@@ -57,6 +57,14 @@ class Journal:
                 id INTEGER PRIMARY KEY, created REAL NOT NULL, command TEXT NOT NULL,
                 args TEXT NOT NULL, status TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS api_files (
+                id TEXT PRIMARY KEY, created INTEGER NOT NULL, filename TEXT NOT NULL,
+                purpose TEXT NOT NULL, content BLOB NOT NULL, expires INTEGER
+            );
+            CREATE TABLE IF NOT EXISTS api_responses (
+                id TEXT PRIMARY KEY, created INTEGER NOT NULL, session TEXT NOT NULL,
+                body TEXT NOT NULL, history TEXT NOT NULL, input_items TEXT NOT NULL
+            );
             CREATE INDEX IF NOT EXISTS events_interaction ON events(interaction);
             CREATE INDEX IF NOT EXISTS interactions_session ON interactions(session);
         """)

@@ -340,7 +340,11 @@ def normalize_response(body: bytes, exact: bool = False) -> str:
 
     def clean(value):
         if isinstance(value, dict):
-            return {k: clean(v) for k, v in value.items() if k not in {"id", "created"}}
+            return {
+                k: clean(v)
+                for k, v in value.items()
+                if k not in {"id", "call_id", "item_id", "created", "created_at", "completed_at"}
+            }
         if isinstance(value, list):
             return [clean(v) for v in value]
         return value
@@ -352,7 +356,7 @@ def normalize_response(body: bytes, exact: bool = False) -> str:
                 for line in text.splitlines()
                 if line.startswith("data: ")
             ]
-            if text.startswith("data: ")
+            if text.startswith(("data: ", "event: "))
             else json.loads(text)
         )
         return json.dumps(clean(obj), ensure_ascii=False, sort_keys=True, indent=2)
